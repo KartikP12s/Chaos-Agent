@@ -1,0 +1,69 @@
+{
+  "name": "Threadline clothing store",
+  "services": [
+    {
+      "service": "AWS:cloudfront",
+      "role": "CDN routing configuration",
+      "files": [],
+      "note": "CloudFront routes static requests to S3 and /api to ALB. frontend/nginx.conf is local-only and is not deployable CloudFront configuration."
+    },
+    {
+      "service": "AWS:s3",
+      "role": "Static assets",
+      "files": [
+        "frontend/index.html"
+      ]
+    },
+    {
+      "service": "AWS:alb",
+      "role": "API routing; no application code",
+      "files": []
+    },
+    {
+      "service": "AWS:ec2",
+      "role": "Application runtime",
+      "files": [
+        "backend/app.py",
+        "backend/requirements.txt",
+        "backend/Dockerfile",
+        "backend/auth.py"
+      ],
+      "label": "Threadline API \u00b7 EC2 autoscaling",
+      "autoscaling": {
+        "min_replicas": 2,
+        "max_replicas": 8,
+        "replicas": 2,
+        "target_utilization": 0.65,
+        "scale_delay": 5,
+        "cooldown": 15
+      },
+      "note": "Custom email/password auth runs in the API. Sessions are shared in PostgreSQL, not instance memory. Cloud ASG is modeled; local Compose replicas are manually scaled."
+    },
+    {
+      "service": "AWS:rds",
+      "role": "PostgreSQL schema and seed data",
+      "files": [
+        "db/001_schema.sql",
+        "db/002_accounts.sql"
+      ]
+    }
+  ],
+  "edges": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      3,
+      4
+    ]
+  ]
+}

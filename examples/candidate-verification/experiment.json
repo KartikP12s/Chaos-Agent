@@ -1,0 +1,1 @@
+{"request": {"method": "GET", "path": "/products"}, "fault": {"kind": "status", "target": "inventory", "status": 503}, "expected_status": 200, "expected_json_path": "products.0.sku", "expected_json_value": "tee-m"}

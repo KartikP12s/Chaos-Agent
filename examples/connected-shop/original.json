@@ -1,0 +1,103 @@
+{
+  "registration": {
+    "inventory": {
+      "name": "Catalog staging \u2014 original",
+      "environment": "local",
+      "resources": [
+        {
+          "id": "catalog",
+          "name": "Catalog API",
+          "kind": "Container application",
+          "revision": "catalog-original-v1",
+          "protocols": [
+            "http"
+          ],
+          "config": {
+            "application": "connected-shop",
+            "replicas": 1
+          }
+        },
+        {
+          "id": "database",
+          "name": "Product database",
+          "kind": "PostgreSQL",
+          "protocols": [
+            "sql"
+          ],
+          "config": {
+            "engine": "postgres"
+          }
+        },
+        {
+          "id": "cache",
+          "name": "Catalog cache",
+          "kind": "Redis",
+          "protocols": [
+            "cache"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "source": "catalog",
+          "target": "database",
+          "kind": "sql"
+        },
+        {
+          "source": "catalog",
+          "target": "cache",
+          "kind": "cache"
+        }
+      ]
+    },
+    "workloads": [
+      {
+        "id": "catalog-read",
+        "service": "catalog",
+        "method": "GET",
+        "path": "/products",
+        "revision": "catalog-original-v1"
+      }
+    ],
+    "capabilities": [
+      {
+        "target": "database",
+        "protocols": [
+          "sql"
+        ],
+        "resources": [
+          "products"
+        ],
+        "operations": [
+          "SELECT"
+        ]
+      },
+      {
+        "target": "cache",
+        "protocols": [
+          "cache"
+        ],
+        "resources": [
+          "catalog"
+        ],
+        "operations": [
+          "GET",
+          "SET"
+        ]
+      }
+    ],
+    "allow_production": false
+  },
+  "hook": {
+    "url": "http://127.0.0.1:8093/__faultline",
+    "token_env": "FAULTLINE_HOOK_TOKEN",
+    "allow_private": true
+  },
+  "workloads": {
+    "catalog-read": {
+      "url": "http://127.0.0.1:8093/products",
+      "method": "GET",
+      "allow_private": true
+    }
+  }
+}

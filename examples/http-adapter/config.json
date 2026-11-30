@@ -1,0 +1,11 @@
+{
+  "token_env": "FAULTLINE_HOOK_TOKEN",
+  "revision": "http-adapter-v1",
+  "caller": "catalog-client",
+  "upstream": "http://127.0.0.1:8093",
+  "allow_private": true,
+  "timeout_seconds": 5,
+  "bindings": [
+    {"target": "catalog", "protocol": "http", "resource": "/products", "operations": ["GET"]}
+  ]
+}

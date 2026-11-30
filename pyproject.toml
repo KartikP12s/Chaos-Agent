@@ -1,0 +1,22 @@
+[project]
+name = "chaos-agent"
+version = "0.1.0"
+description = "Local, evidence-driven reliability investigations"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.34,<1",
+    "httpx>=0.28,<1",
+    "pydantic>=2.10,<3",
+    "asyncpg>=0.30,<1",
+    "pyyaml>=6,<7",
+    "pyjwt[crypto]>=2.10,<3",
+    "python-hcl2>=7,<8",
+]
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-asyncio>=0.25,<2"]
+[tool.pytest.ini_options]
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,28 @@
+import {test,expect} from '@playwright/test';
+test('real local recording attaches, replays, persists, and invalidates when edited', async({page})=>{
+ const errors:string[]=[]; page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('/');await expect(page.locator('.cloud-node')).toHaveCount(6);
+ await page.getByRole('button',{name:'Code lab',exact:true}).click();
+ await page.getByRole('button',{name:'Load checkout function example'}).click();
+ await expect(page.getByLabel('Application source code')).toContainText('CATALOG');
+ await page.getByLabel('Code service').selectOption('n2');
+ await page.getByRole('button',{name:'Run local scenarios'}).click();
+ await expect(page.getByRole('button',{name:'Replay on canvas'})).toBeEnabled({timeout:30000});
+ await page.getByRole('button',{name:'Replay on canvas'}).click();
+ const bubble=page.getByLabel('Recorded code story');
+ await expect(bubble).toContainText('baseline');await expect(bubble).toContainText('confirmed');
+ await bubble.getByRole('button',{name:'Next result'}).click();
+ await expect(bubble).toContainText('Order database unavailable');
+ await expect(page.locator('[data-id="n2"] .node-status')).toHaveText('EXCEPTION');
+ await bubble.getByText('Source traceback').click();await expect(bubble).toContainText('project.py');
+ await page.screenshot({path:'../artifacts/code-replay.png',fullPage:true});
+ await page.reload();await expect(page.locator('[data-id="n2"]').getByRole('button',{name:/^Code:/})).toContainText('Recorded');
+ await page.locator('[data-id="n2"]').getByRole('button',{name:/^Code:/}).click();
+ await expect(page.getByLabel('Application source code')).toContainText('CATALOG');
+ await expect(page.getByRole('button',{name:'Replay on canvas'})).toBeEnabled();
+ await page.getByLabel('Application source code').fill('def handle(event):\n    return {"status":"changed"}');
+ await expect(page.getByRole('button',{name:'Replay on canvas'})).toBeDisabled();
+ await page.getByRole('button',{name:'Save to service'}).click();
+ await expect(page.locator('[data-id="n2"]').getByRole('button',{name:/^Code:/})).toContainText('Not run');
+ expect(errors).toEqual([]);
+});

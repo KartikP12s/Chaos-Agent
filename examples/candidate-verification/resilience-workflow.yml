@@ -1,0 +1,28 @@
+# Copy into .github/workflows on a repository with a trusted Docker runner.
+name: Faultline resilience verification
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: [self-hosted, linux, faultline]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Verify a reviewed candidate twice
+        env:
+          PYTHONPATH: backend
+          FAULTLINE_ENABLE_AWS_EXECUTION: '0'
+        run: >-
+          uv run python -m chaos.experiments.verify_ci
+          --baseline examples/handler-studio/python
+          --candidate examples/candidate-verification/candidate
+          --experiment examples/candidate-verification/experiment.json
+          --require-improvement
+          --output artifacts/candidate-verification.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: faultline-verification
+          path: artifacts/candidate-verification.json

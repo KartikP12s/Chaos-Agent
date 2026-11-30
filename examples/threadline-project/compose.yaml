@@ -1,0 +1,35 @@
+name: faultline-threadline
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: local-demo-only
+      POSTGRES_DB: threadline
+    volumes:
+      - shop-data:/var/lib/postgresql/data
+      - ./db/001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./db/002_accounts.sql:/docker-entrypoint-initdb.d/002_accounts.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U shop -d threadline']
+      interval: 2s
+      retries: 20
+  api:
+    deploy:
+      replicas: 2
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://shop:local-demo-only@db/threadline
+      PAYMENT_MODE: ${PAYMENT_MODE:-approved}
+    depends_on:
+      db:
+        condition: service_healthy
+  storefront:
+    image: nginx:alpine
+    ports: ['127.0.0.1:8091:80']
+    volumes:
+      - ./frontend/index.html:/usr/share/nginx/html/index.html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [api]
+volumes:
+  shop-data:

@@ -1,0 +1,66 @@
+name: chaos-lab
+x-safety: &safety
+  mem_limit: 256m
+  cpus: 0.5
+  pids_limit: 100
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  networks: [lab]
+services:
+  database:
+    <<: *safety
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: chaos
+      POSTGRES_DB: orbit
+      # Trust is confined to the internal, disposable demo network; no published DB port.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ./demo/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    tmpfs: ['/var/lib/postgresql/data:uid=70,gid=70']
+    user: postgres
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U chaos -d orbit']
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  proxy:
+    <<: *safety
+    image: chaos-lab-runtime:local
+    build: ./demo
+    command: [uvicorn, proxy:app, --host, 0.0.0.0, --port, '8001']
+    read_only: true
+    depends_on:
+      database: {condition: service_healthy}
+  app:
+    <<: *safety
+    image: chaos-lab-runtime:local
+    build: ./demo
+    environment:
+      DATABASE_URL: postgresql://chaos@proxy:5433/orbit?sslmode=disable
+    read_only: true
+    depends_on: [proxy]
+  gateway:
+    <<: *safety
+    image: chaos-lab-runtime:local
+    build: ./demo
+    command: [python, gateway.py]
+    read_only: true
+    ports: ['127.0.0.1:18080:8000', '127.0.0.1:18081:8001', '127.0.0.1:18082:8002']
+    networks: [lab, control]
+    depends_on: [app, proxy]
+  patched:
+    <<: *safety
+    image: chaos-lab-runtime:local
+    build: ./demo
+    profiles: [verification]
+    environment:
+      DATABASE_URL: postgresql://chaos@proxy:5433/orbit?sslmode=disable
+    volumes:
+      - ${PATCH_SOURCE:-./demo}/app.py:/app/app.py:ro
+    read_only: true
+    depends_on: [proxy]
+networks:
+  lab:
+    internal: true
+  control: {}

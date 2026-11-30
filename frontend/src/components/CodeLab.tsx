@@ -1,0 +1,29 @@
+import {canRunApplication} from "../capabilities";
+import type { CodeAttachment } from "./CodeReplay";
+import { useState } from 'react';
+export default function CodeLab({ onClose, onMap, nodes, onSave, initialId }: {onClose:()=>void;onMap:()=>void;nodes:{id:string;data:{service:string;label:string;code?:CodeAttachment}}[];onSave:(id:string,code:CodeAttachment,replay:boolean)=>void;initialId?:string}) {
+ const eligible=nodes.filter(n=>canRunApplication(n.data.service));
+ const initialTarget=eligible.find(n=>n.id===initialId)?.id || eligible[0]?.id || '';
+ const [nodeId,setNodeId]=useState(initialTarget);
+ const initial=nodes.find(n=>n.id===initialTarget)?.data.code;
+ const [filename,setFilename]=useState(initial?.name || 'application.py');
+ const [source,setSource]=useState(initial?.source || ''); const [analysis,setAnalysis]=useState<any>(null); const [result,setResult]=useState<any>(initial?.recording || null); const [busy,setBusy]=useState(false); const [error,setError]=useState('');
+ async function call(path:string,body?:unknown) {const r=await fetch('/api/code/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);const v=await r.json();if(!r.ok)throw Error(typeof v.detail==='string'?v.detail:JSON.stringify(v.detail));return v;}
+ async function act(fn:()=>Promise<void>){setError('');setBusy(true);try{await fn()}catch(e){setError(String(e))}finally{setBusy(false)}}
+ function edit(s:string){setSource(s);setAnalysis(null);setResult(null)}
+ return <div className="modal-scrim"><section className="dialog code-lab" role="dialog" aria-label="Local code lab">
+ <button onClick={onClose} className="code-close">Close</button><small>LOCAL APPLICATION LAB · PREVIEW</small><h2>Architecture with executable code</h2><p>Import a Python module or start with the small checkout function example. Code runs only in a disposable local Docker container, with no network access.</p>
+ <div className="code-actions"><button disabled={busy} onClick={()=>act(async()=>edit((await call('preset')).source))}>Load checkout function example</button><label>Import Python file <input type="file" accept=".py" onChange={e=>{const f=e.target.files?.[0];if(f)act(async()=>{if(f.size>100000)throw Error('Maximum file size: 100 KB');setFilename(f.name);edit(await f.text())})}}/></label><button onClick={onMap}>Open compute example architecture</button></div>
+ <p className="code-scope">The example map is a proposed deployment, not inferred infrastructure. This preview supports a standard-library Python module with <code>handle(event)</code>. Multi-file Python/Node ZIP imports and connected dependencies are available in Experiment studio. Automatic topology discovery is not supported.</p>
+<p>Only application runtimes accept Python modules. Databases use schema/migrations; storage uses assets; gateways and CDNs use routing configuration. Edge-function runtimes are not supported by this runner.</p>
+ {!eligible.length&&<p role="alert">Add a compute, container, or function service before attaching code.</p>}
+ <label>Attach to service <select aria-label="Code service" value={nodeId} onChange={e=>{setNodeId(e.target.value);const c=nodes.find(n=>n.id===e.target.value)?.data.code;if(c){edit(c.source);setFilename(c.name);setResult(c.recording||null)}}}>{eligible.map(n=><option key={n.id} value={n.id}>{n.data.label}</option>)}</select></label>
+ <p>Save attaches this source and recording to the selected service. They are included in browser saves and board exports. Assignments are explicit, not inferred topology.</p>
+ <textarea aria-label="Application source code" value={source} onChange={e=>edit(e.target.value)} spellCheck={false} placeholder="Load the preset, import a .py file, or write handle(event) here…"/>
+ <div className="code-actions"><button disabled={busy||!source} onClick={()=>act(async()=>setAnalysis(await call('analyze',{source})))}>Analyze code</button><button disabled={busy||!source||!nodeId} onClick={()=>act(async()=>setResult(await call('run',{source,service:eligible.find(n=>n.id===nodeId)?.data.service})))}>{busy?'Working…':'Run local scenarios'}</button><button disabled={!source} onClick={()=>{sessionStorage.setItem('faultline-studio-handoff',JSON.stringify({name:(eligible.find(n=>n.id===nodeId)?.data.label||'Architecture service')+' · application',runtime:'python',handler:'app.handler',install_dependencies:false,files:{'project.py':source,'app.py':"import json\nfrom project import handle\n\ndef handler(event, context):\n    payload = json.loads(event.get('body') or '{}')\n    result = handle(payload)\n    return {'statusCode': 200, 'body': json.dumps(result)}\n"}}));location.href='/studio';}}>Open in experiment studio</button><button disabled={!source} onClick={()=>{const u=URL.createObjectURL(new Blob([source],{type:'text/x-python'}));const a=document.createElement('a');a.href=u;a.download='application.py';a.click();URL.revokeObjectURL(u)}}>Download code</button></div>
+ <div className="code-actions"><button disabled={busy||!source||!nodeId} onClick={()=>onSave(nodeId,{name:filename,source,recording:result?.rows?result:undefined},false)}>Save to service</button><button disabled={busy||!result?.rows||!nodeId} onClick={()=>onSave(nodeId,{name:filename,source,recording:result},true)}>Replay on canvas</button></div>
+ {error&&<p role="alert">{error}</p>}
+ {analysis&&<section><h3>Source evidence</h3><p>{analysis.scope}</p>{analysis.functions.map((f:any)=><p key={f.line}><code>{f.name}</code> · line {f.line}</p>)}{analysis.findings.map((f:any)=><article key={f.line}><b>{f.kind} · line {f.line}</b><pre>{f.evidence}</pre><small>{f.status}</small></article>)}</section>}
+ {result&&<section><h3>{result.mode}</h3><p>{result.limitations}</p><pre>{result.output || JSON.stringify(result.rows,null,2)}</pre></section>}
+ </section></div>;
+}
